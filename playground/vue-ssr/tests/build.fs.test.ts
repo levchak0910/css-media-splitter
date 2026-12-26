@@ -16,6 +16,8 @@ describe.sequential("plain application building", () => {
 
     let files = await dir.read.files(distPath, { recursive: true })
     files = files.filter(f => !f.endsWith(".js") && !f.endsWith(".json"))
+      .map(f => f.split(path.sep).join("/"))
+      .sort()
 
     expect(files).toStrictEqual([
       "client/index.SandW1000px.css",

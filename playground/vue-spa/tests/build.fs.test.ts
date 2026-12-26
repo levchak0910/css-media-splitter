@@ -15,7 +15,7 @@ describe.sequential("plain application building", () => {
     execSync("pnpm -F=vue-spa build")
 
     let files = await dir.read.files(distPath, { recursive: true })
-    files = files.filter(f => !f.endsWith(".js"))
+    files = files.filter(f => !f.endsWith(".js")).sort()
 
     expect(files).toStrictEqual([
       "index.SandW1000px.css",

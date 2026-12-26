@@ -1,11 +1,30 @@
+import path from "node:path"
+
 import { describe, expect, it } from "vitest"
 
 import { prepareFixtures } from "~/utils/fixtures"
 
 import processCssMediaSplitter from "@/core"
+import { file } from "@/utils/fs"
 
 describe.sequential("processCssMediaSplitter", () => {
   const { COMPILED_SMALL_APP_PATH, COMPILED_BIG_APP_PATH } = prepareFixtures()
+
+  it("keys the loader manifest by the browser pathname for nested stylesheets", async () => {
+    const cssDir = path.join(COMPILED_SMALL_APP_PATH, "_nuxt", "css")
+    const css = "@media print{body{color:black}}"
+    await file.write.plain(path.join(cssDir, "entry.css"), css)
+
+    const result = (await processCssMediaSplitter({
+      distDir: COMPILED_SMALL_APP_PATH,
+      mediaFileMinSize: 0,
+    }))!
+    const manifest = JSON.parse(result.loader.manifest.content)
+    const url = new URL("https://example.com/_nuxt/css/entry.css")
+
+    expect(manifest[url.pathname]).toStrictEqual(["print"])
+    expect(await file.read.plain(path.join(cssDir, "entry.print.css"))).toBe(css)
+  })
 
   it("return null when all media files are smaller then 100 chars by default", async () => {
     const result = await processCssMediaSplitter({ distDir: COMPILED_SMALL_APP_PATH })
@@ -27,14 +46,14 @@ describe.sequential("processCssMediaSplitter", () => {
     expect(result).toHaveProperty("loader.script.html", expect.any(String))
 
     expect(result.report).toStrictEqual({
-      "tests/unit/fixtures/compiled/app-big/styles/app.css": {
+      [path.normalize("tests/unit/fixtures/compiled/app-big/styles/app.css")]: {
         content: {
           original: 310,
           transformed: 48,
         },
         mediaFiles: [
           {
-            path: "tests/unit/fixtures/compiled/app-big/styles/app.SandW1000px.css",
+            path: path.normalize("tests/unit/fixtures/compiled/app-big/styles/app.SandW1000px.css"),
             query: "screen and (min-width: 1000px)",
             size: 255,
           },
@@ -60,14 +79,14 @@ describe.sequential("processCssMediaSplitter", () => {
     expect(result).toHaveProperty("loader.script.html", expect.any(String))
 
     expect(result.report).toStrictEqual({
-      "tests/unit/fixtures/compiled/app-small/styles/app.css": {
+      [path.normalize("tests/unit/fixtures/compiled/app-small/styles/app.css")]: {
         content: {
           original: 153,
           transformed: 50,
         },
         mediaFiles: [
           {
-            path: "tests/unit/fixtures/compiled/app-small/styles/app.SandW1000px.css",
+            path: path.normalize("tests/unit/fixtures/compiled/app-small/styles/app.SandW1000px.css"),
             query: "screen and (min-width: 1000px)",
             size: 94,
           },

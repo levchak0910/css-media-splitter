@@ -8,7 +8,7 @@
   "keywords": [],
   "main": "index.js",
   "scripts": {
-    "build": "rimraf dist && cpx 'src/**/*' dist/ && tsx media-splitter.ts",
+    "build": "rimraf dist && cpx \"src/**/*\" dist/ && tsx media-splitter.ts",
     "preview": "serve dist",
     "test": "playwright test"
   },

@@ -16,7 +16,9 @@ describe.sequential("plain application building", () => {
     await rimraf(distPath, { preserveRoot: true })
     execSync("pnpm -F=plain build")
 
-    const files = await dir.read.files(distPath, { recursive: true })
+    const files = (await dir.read.files(distPath, { recursive: true }))
+      .map(f => f.split(path.sep).join("/"))
+      .sort()
 
     expect(files).toStrictEqual([
       "index.html",

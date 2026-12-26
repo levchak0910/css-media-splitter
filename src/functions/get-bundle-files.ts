@@ -24,7 +24,8 @@ async function getFilesByType(type: "html" | "js" | "css", files: string[], dist
 
   const filesDataPromises = filteredFiles.map(async (filePath) => {
     const filePathParsed = path.parse(filePath)
-    const fileFullPath = path.relative(distDir, filePath)
+    // The loader looks up this path using URL.pathname, even for Windows builds.
+    const fileFullPath = path.relative(distDir, filePath).split(path.sep).join("/")
 
     const content = await file.read.plain(filePath)
 

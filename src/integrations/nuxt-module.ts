@@ -146,6 +146,7 @@ export default defineNuxtModule<Options>({
           path.join(SERVER_CHUNKS_DIR, "nitro", "nitro.mjs"),
           path.join(SERVER_CHUNKS_DIR, "runtime.mjs"),
           path.join(SERVER_CHUNKS_DIR, "nitro", "node-server.mjs"),
+          path.join(SERVER_CHUNKS_DIR, "_", "nitro.mjs"),
         ]
 
         let assetsFileContent = ""
@@ -153,6 +154,9 @@ export default defineNuxtModule<Options>({
 
         for await (const potentialAssetsFilePath of potentialAssetsFilePaths) {
           try {
+            if (!await file.exist(potentialAssetsFilePath))
+              continue
+
             assetsFileContent = await file.read.plain(potentialAssetsFilePath)
             assetsFilePath = potentialAssetsFilePath
             break

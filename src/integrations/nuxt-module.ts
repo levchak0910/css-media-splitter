@@ -88,46 +88,60 @@ export default defineNuxtModule<Options>({
         if (loader === null)
           return
 
-        const SERVER_CHUNKS_DIR = path.resolve(nuxt.options.rootDir, ".output", "server", "chunks")
+        const serverDir = path.resolve(nuxt.options.rootDir, ".output", "server")
+        const SERVER_CHUNKS_DIR = path.join(serverDir, "chunks")
         const distDir = path.resolve(nuxt.options.rootDir, ".output", "public")
 
         const potentialRendererPaths = [
           path.join(SERVER_CHUNKS_DIR, "routes", "renderer.mjs"),
           path.join(SERVER_CHUNKS_DIR, "handlers", "renderer.mjs"),
+          path.join(SERVER_CHUNKS_DIR, "nitro", "nitro.mjs"),
+          // Nitro can inline all server chunks into its entry point.
+          path.join(serverDir, "index.mjs"),
         ]
 
+        const manifestPlaceholder = JSON.stringify(MANIFEST_REPLACER)
+        const loaderPlaceholder = JSON.stringify(LOADER_REPLACER)
         let renderer = ""
         let rendererPath = ""
 
-        for await (const chunkPath of potentialRendererPaths) {
-          try {
-            renderer = await file.read.plain(chunkPath)
-            rendererPath = chunkPath
-            break
-          }
-          catch { continue }
+        for (const chunkPath of potentialRendererPaths) {
+          if (!await file.exist(chunkPath))
+            continue
+
+          // Nuxt 4 can bundle the app head in nitro.mjs even when renderer.mjs exists.
+          const chunk = await file.read.plain(chunkPath)
+          if (!chunk.includes(manifestPlaceholder) || !chunk.includes(loaderPlaceholder))
+            continue
+
+          renderer = chunk
+          rendererPath = chunkPath
+          break
         }
 
+        // Return the replacements literally, even for CSS paths containing $&.
+        const { manifest, script } = loader
         renderer = renderer.replace(
-          JSON.stringify(MANIFEST_REPLACER),
-          JSON.stringify({
+          manifestPlaceholder,
+          () => JSON.stringify({
             id: "<POST_BUILD: INSERT TEMPLATE MANIFEST ID>",
             type: "application/json",
-            innerHTML: loader.manifest.content,
+            innerHTML: manifest.content,
             // https://github.com/unjs/unhead/blob/cda1045f2af93af3b4a2e3b4b834c18048e246a8/packages/unhead/src/types/tags.ts#L48
             tagPriority: 0,
           }),
         )
         renderer = renderer.replace(
-          JSON.stringify(LOADER_REPLACER),
-          JSON.stringify({
-            innerHTML: loader.script.content,
+          loaderPlaceholder,
+          () => JSON.stringify({
+            innerHTML: script.content,
             // https://github.com/unjs/unhead/blob/cda1045f2af93af3b4a2e3b4b834c18048e246a8/packages/unhead/src/types/tags.ts#L48
             tagPriority: 0,
           }),
         )
 
-        await file.write.plain(rendererPath, renderer)
+        if (rendererPath)
+          await file.write.plain(rendererPath, renderer)
 
         const { htmlFiles } = await getBundleFiles({ distDir })
 

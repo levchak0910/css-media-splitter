@@ -88,13 +88,16 @@ export default defineNuxtModule<Options>({
         if (loader === null)
           return
 
-        const SERVER_CHUNKS_DIR = path.resolve(nuxt.options.rootDir, ".output", "server", "chunks")
+        const serverDir = path.resolve(nuxt.options.rootDir, ".output", "server")
+        const SERVER_CHUNKS_DIR = path.join(serverDir, "chunks")
         const distDir = path.resolve(nuxt.options.rootDir, ".output", "public")
 
         const potentialRendererPaths = [
           path.join(SERVER_CHUNKS_DIR, "routes", "renderer.mjs"),
           path.join(SERVER_CHUNKS_DIR, "handlers", "renderer.mjs"),
           path.join(SERVER_CHUNKS_DIR, "nitro", "nitro.mjs"),
+          // Nitro can inline all server chunks into its entry point.
+          path.join(serverDir, "index.mjs"),
         ]
 
         const manifestPlaceholder = JSON.stringify(MANIFEST_REPLACER)
@@ -116,20 +119,22 @@ export default defineNuxtModule<Options>({
           break
         }
 
+        // Return the replacements literally, even for CSS paths containing $&.
+        const { manifest, script } = loader
         renderer = renderer.replace(
           manifestPlaceholder,
-          JSON.stringify({
+          () => JSON.stringify({
             id: "<POST_BUILD: INSERT TEMPLATE MANIFEST ID>",
             type: "application/json",
-            innerHTML: loader.manifest.content,
+            innerHTML: manifest.content,
             // https://github.com/unjs/unhead/blob/cda1045f2af93af3b4a2e3b4b834c18048e246a8/packages/unhead/src/types/tags.ts#L48
             tagPriority: 0,
           }),
         )
         renderer = renderer.replace(
           loaderPlaceholder,
-          JSON.stringify({
-            innerHTML: loader.script.content,
+          () => JSON.stringify({
+            innerHTML: script.content,
             // https://github.com/unjs/unhead/blob/cda1045f2af93af3b4a2e3b4b834c18048e246a8/packages/unhead/src/types/tags.ts#L48
             tagPriority: 0,
           }),

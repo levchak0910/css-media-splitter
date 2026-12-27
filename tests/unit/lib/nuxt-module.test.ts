@@ -14,11 +14,11 @@ vi.mock("@nuxt/kit", () => ({
 describe("server-side rendering with Nuxt", () => {
   const { COMPILED_FOLDER_PATH: rootDir } = prepareFixtures()
 
-  it("injects the loader into the Nitro chunk containing the app head in Nuxt 4", async () => {
+  it.each(["chunks/nitro/nitro.mjs", "index.mjs"])("injects the loader into %s when it contains the Nuxt 4 app head", async (entry) => {
     const buildDir = path.join(rootDir, ".nuxt")
-    const chunks = path.join(rootDir, ".output", "server", "chunks")
-    const renderer = path.join(chunks, "routes", "renderer.mjs")
-    const nitro = path.join(chunks, "nitro", "nitro.mjs")
+    const server = path.join(rootDir, ".output", "server")
+    const renderer = path.join(server, "chunks", "routes", "renderer.mjs")
+    const nitro = path.join(server, entry)
     const head = { script: [] }
     const hooks: Record<string, () => Promise<void>> = {}
     const nuxt = {
@@ -29,7 +29,7 @@ describe("server-side rendering with Nuxt", () => {
     }
 
     await nuxtModule({ mediaFileMinSize: 0 }, nuxt as unknown as Nuxt)
-    await file.write.plain(path.join(buildDir, "dist/client/main.css"), "@media print{body{color:black}}")
+    await file.write.plain(path.join(buildDir, "dist/client/price$&.css"), "@media print{body{color:black}}")
     await hooks["build:done"]()
     await file.write.plain(renderer, "export default function render() {}")
     await file.write.plain(nitro, `const appHead = ${JSON.stringify(head)};`)
@@ -39,7 +39,7 @@ describe("server-side rendering with Nuxt", () => {
     const content = await file.read.plain(nitro)
     expect(content).not.toContain("css-media-splitter--nuxt-")
     expect(content).toContain("application/json")
-    expect(content).toContain("/main.css")
+    expect(content).toContain("/price$&.css")
     expect(content).toContain("print")
   })
 })

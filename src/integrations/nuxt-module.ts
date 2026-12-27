@@ -94,22 +94,30 @@ export default defineNuxtModule<Options>({
         const potentialRendererPaths = [
           path.join(SERVER_CHUNKS_DIR, "routes", "renderer.mjs"),
           path.join(SERVER_CHUNKS_DIR, "handlers", "renderer.mjs"),
+          path.join(SERVER_CHUNKS_DIR, "nitro", "nitro.mjs"),
         ]
 
+        const manifestPlaceholder = JSON.stringify(MANIFEST_REPLACER)
+        const loaderPlaceholder = JSON.stringify(LOADER_REPLACER)
         let renderer = ""
         let rendererPath = ""
 
-        for await (const chunkPath of potentialRendererPaths) {
-          try {
-            renderer = await file.read.plain(chunkPath)
-            rendererPath = chunkPath
-            break
-          }
-          catch { continue }
+        for (const chunkPath of potentialRendererPaths) {
+          if (!await file.exist(chunkPath))
+            continue
+
+          // Nuxt 4 can bundle the app head in nitro.mjs even when renderer.mjs exists.
+          const chunk = await file.read.plain(chunkPath)
+          if (!chunk.includes(manifestPlaceholder) || !chunk.includes(loaderPlaceholder))
+            continue
+
+          renderer = chunk
+          rendererPath = chunkPath
+          break
         }
 
         renderer = renderer.replace(
-          JSON.stringify(MANIFEST_REPLACER),
+          manifestPlaceholder,
           JSON.stringify({
             id: "<POST_BUILD: INSERT TEMPLATE MANIFEST ID>",
             type: "application/json",
@@ -119,7 +127,7 @@ export default defineNuxtModule<Options>({
           }),
         )
         renderer = renderer.replace(
-          JSON.stringify(LOADER_REPLACER),
+          loaderPlaceholder,
           JSON.stringify({
             innerHTML: loader.script.content,
             // https://github.com/unjs/unhead/blob/cda1045f2af93af3b4a2e3b4b834c18048e246a8/packages/unhead/src/types/tags.ts#L48
@@ -127,7 +135,8 @@ export default defineNuxtModule<Options>({
           }),
         )
 
-        await file.write.plain(rendererPath, renderer)
+        if (rendererPath)
+          await file.write.plain(rendererPath, renderer)
 
         const { htmlFiles } = await getBundleFiles({ distDir })
 
